@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassRoom — Anonymous Q&A</title>
+<script src="/socket.io/socket.io.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-base:#1a1d21;--bg-sidebar:#19171d;--bg-panel:#222529;--bg-surface:#2c2d30;--bg-hover:#27292d;
+  --bg-active:#1164a3;--bg-msg:#18191b;
+  --accent:#611f69;--accent2:#1164a3;--green:#007a5a;--yellow:#e8a838;--red:#e01e5a;
+  --text-primary:#d1d2d3;--text-secondary:#9e9ea6;--text-muted:#6b6f76;--text-white:#f8f8f8;
+  --border:#383a3f;--border-light:#2f3136;
+  --r:6px;--rl:8px;
+  --font:'Lato',sans-serif;
+}
+body{font-family:var(--font);background:var(--bg-base);color:var(--text-primary);height:100vh;overflow:hidden;font-size:14px}
+
+/* ── LANDING ─────────────────────────────────────────────── */
+#landing{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh}
+.landing-logo{display:flex;align-items:center;gap:10px;margin-bottom:40px}
+.logo-icon{width:44px;height:44px;background:linear-gradient(135deg,#611f69,#1164a3);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.landing-logo span{font-size:22px;font-weight:700;color:var(--text-white);letter-spacing:-.5px}
+.landing-sub{font-size:13px;color:var(--text-secondary);margin-bottom:48px;text-align:center;line-height:1.6}
+.mode-cards{display:flex;gap:20px}
+.mode-card{width:220px;background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;padding:32px 24px;cursor:pointer;transition:all .2s;text-align:center}
+.mode-card:hover{border-color:#611f69;background:var(--bg-hover);transform:translateY(-2px)}
+.mode-card .icon{font-size:36px;margin-bottom:14px}
+.mode-card h2{font-size:16px;font-weight:700;color:var(--text-white);margin-bottom:6px}
+.mode-card p{font-size:12px;color:var(--text-secondary);line-height:1.5}
+.badge-mode{display:inline-block;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;margin-bottom:12px;letter-spacing:.5px}
+.badge-student{background:#007a5a22;color:#007a5a}
+.badge-professor{background:#1164a322;color:#1164a3}
+.conn-status{margin-top:32px;font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:#e01e5a}
+.conn-dot.connected{background:var(--green)}
+
+/* ── APP ─────────────────────────────────────────────────── */
+#app{display:none;height:100vh;flex-direction:column}
+.app-topbar{height:38px;background:var(--accent);display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0}
+.topbar-left{display:flex;align-items:center;gap:8px}
+.topbar-logo{font-size:18px}
+.topbar-title{font-size:13px;font-weight:700;color:rgba(255,255,255,.9)}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.topbar-badge{padding:2px 10px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.5px}
+.badge-s{background:rgba(0,122,90,.3);color:#4dd3a9}
+.badge-p{background:rgba(17,100,163,.3);color:#6db8f5}
+.online-pill{font-size:11px;color:rgba(255,255,255,.6);display:flex;align-items:center;gap:5px}
+.online-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:#4dd3a9;display:inline-block}
+.btn-exit{background:rgba(255,255,255,.15);border:none;color:white;padding:3px 10px;border-radius:4px;font-size:11px;cursor:pointer;font-family:var(--font)}
+.btn-exit:hover{background:rgba(255,255,255,.25)}
+.app-body{display:flex;flex:1;overflow:hidden}
+
+/* ── Q&A PANEL ───────────────────────────────────────────── */
+.panel-qa{width:300px;background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.panel-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.panel-header h3{font-size:13px;font-weight:700;color:var(--text-white)}
+.count-badge{background:var(--accent2);color:white;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700}
+.qa-input-wrap{padding:12px;border-bottom:1px solid var(--border)}
+.qa-input-wrap textarea{width:100%;background:var(--bg-msg);border:1px solid var(--border);border-radius:var(--r);color:var(--text-primary);font-family:var(--font);font-size:13px;padding:8px 10px;resize:none;line-height:1.5;outline:none;height:68px}
+.qa-input-wrap textarea::placeholder{color:var(--text-muted)}
+.qa-input-wrap textarea:focus{border-color:var(--accent2)}
+.qa-actions{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.anon-label{font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:4px}
+.anon-dot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.btn-submit{background:var(--accent2);border:none;color:white;padding:5px 14px;border-radius:var(--r);font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font)}
+.btn-submit:hover{background:#0d55a0}
+.qa-filter{display:flex;padding:8px 12px;border-bottom:1px solid var(--border)}
+.filter-btn{flex:1;background:none;border:1px solid var(--border);color:var(--text-secondary);padding:4px 0;font-size:11px;cursor:pointer;font-family:var(--font);transition:all .15s}
+.filter-btn:first-child{border-radius:var(--r) 0 0 var(--r)}
+.filter-btn:last-child{border-radius:0 var(--r) var(--r) 0;border-left:none}
+.filter-btn.active{background:var(--bg-active);color:white;border-color:var(--bg-active)}
+.qa-list{flex:1;overflow-y:auto;padding:4px 0}
+.qa-list::-webkit-scrollbar{width:4px}
+.qa-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.qa-item{padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border-light);transition:background .1s}
+.qa-item:hover{background:var(--bg-hover)}
+.qa-item.selected{background:var(--bg-active);border-left:3px solid #4dd3a9}
+.qa-item-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.qa-anon{font-size:11px;font-weight:700;color:var(--yellow)}
+.qa-time{font-size:10px;color:var(--text-muted)}
+.qa-text{font-size:12px;color:var(--text-primary);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qa-footer{display:flex;align-items:center;gap:8px;margin-top:5px}
+.qa-status{font-size:10px;font-weight:700;padding:1px 6px;border-radius:3px}
+.status-new{background:#007a5a22;color:#4dd3a9}
+.status-answered{background:#1164a322;color:#6db8f5}
+.upvote-btn{background:none;border:1px solid var(--border);color:var(--text-secondary);padding:2px 7px;border-radius:4px;font-size:11px;cursor:pointer;font-family:var(--font);transition:all .15s}
+.upvote-btn:hover,.upvote-btn.voted{background:#e8a83820;border-color:var(--yellow);color:var(--yellow)}
+.empty-qa{text-align:center;padding:40px 20px;color:var(--text-muted);font-size:12px;line-height:1.8}
+.answer-panel{display:none;background:var(--bg-panel);border-top:1px solid var(--border);padding:12px}
+.answer-panel.visible{display:block}
+.answer-panel label{font-size:11px;color:var(--yellow);font-weight:700;margin-bottom:6px;display:block}
+.answer-panel textarea{width:100%;background:var(--bg-msg);border:1px solid var(--border);border-radius:var(--r);color:var(--text-primary);font-family:var(--font);font-size:13px;padding:8px;resize:none;height:60px;outline:none}
+.answer-panel textarea:focus{border-color:var(--yellow)}
+.btn-answer{background:var(--yellow);border:none;color:#1a1d21;padding:5px 14px;border-radius:var(--r);font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);margin-top:6px}
+
+/* ── CHAT PANEL ──────────────────────────────────────────── */
+.panel-chat{flex:1;display:flex;flex-direction:column;background:var(--bg-base);min-width:0}
+.chat-header{padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.chat-header-info h3{font-size:14px;font-weight:700;color:var(--text-white)}
+.chat-header-info p{font-size:11px;color:var(--text-muted)}
+.chat-header-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.online-count-chip{font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:4px}
+.online-count-chip::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+.chat-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:1px}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.chat-divider{text-align:center;margin:12px 0;position:relative}
+.chat-divider::before{content:'';position:absolute;top:50%;left:0;right:0;height:1px;background:var(--border)}
+.chat-divider span{background:var(--bg-base);padding:0 12px;font-size:11px;color:var(--text-muted);position:relative;z-index:1}
+.msg{display:flex;gap:10px;padding:3px 6px;border-radius:var(--r);transition:background .1s}
+.msg:hover{background:var(--bg-hover)}
+.msg-avatar{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:white;flex-shrink:0;margin-top:1px;background:var(--bg-surface)}
+.msg-avatar.prof{background:linear-gradient(135deg,#1164a3,#0d55a0)}
+.msg-avatar.sys{background:var(--bg-surface);font-size:14px}
+.msg-content{flex:1;min-width:0}
+.msg-meta{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.msg-name{font-size:13px;font-weight:700;color:var(--text-white)}
+.msg-name.anon{color:var(--yellow)}
+.msg-name.prof{color:#6db8f5}
+.msg-name.sys{color:var(--text-muted)}
+.msg-timestamp{font-size:11px;color:var(--text-muted)}
+.msg-body{font-size:14px;color:var(--text-primary);line-height:1.6;word-break:break-word}
+.msg-body.prof-style{background:#1164a315;border-left:3px solid #1164a3;padding:6px 10px;border-radius:0 var(--r) var(--r) 0;font-size:13px}
+.msg-body.sys-style{font-size:12px;color:var(--text-secondary);font-style:italic}
+.qa-detail{display:none;background:var(--bg-panel);border-bottom:1px solid var(--border);padding:14px 16px;position:relative;flex-shrink:0}
+.qa-detail.visible{display:block}
+.qa-detail-label{font-size:10px;font-weight:700;color:var(--yellow);letter-spacing:.5px;margin-bottom:6px}
+.qa-detail-text{font-size:14px;color:var(--text-white);line-height:1.6;margin-bottom:6px}
+.qa-detail-anon{font-size:11px;color:var(--text-secondary)}
+.btn-close-detail{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px}
+.answers-section{margin-top:8px;border-top:1px solid var(--border);padding-top:8px}
+.answer-item{background:var(--bg-base);border-radius:var(--r);padding:8px 10px;margin-bottom:4px}
+.answer-item p{font-size:13px;color:var(--text-primary);line-height:1.5}
+.answer-item small{font-size:10px;color:var(--yellow);font-weight:700}
+
+/* ── CHAT INPUT ──────────────────────────────────────────── */
+.chat-input-wrap{padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0}
+.chat-input-box{background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden}
+.chat-input-box textarea{width:100%;background:transparent;border:none;color:var(--text-primary);font-family:var(--font);font-size:14px;padding:10px 12px;resize:none;outline:none;height:44px;line-height:1.5;max-height:120px}
+.chat-input-box textarea::placeholder{color:var(--text-muted)}
+.chat-toolbar{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-top:1px solid var(--border)}
+.toolbar-left{display:flex;gap:6px;align-items:center}
+.tool-btn{background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 6px;border-radius:4px;font-size:13px;transition:all .15s;font-family:var(--font);line-height:1}
+.tool-btn:hover{color:var(--text-primary);background:var(--bg-hover)}
+.tool-btn.active-anon{color:var(--yellow)}
+.btn-send{background:var(--accent2);border:none;color:white;padding:5px 14px;border-radius:var(--r);font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font)}
+.btn-send:hover{background:#0d55a0}
+.btn-send:disabled{background:var(--bg-surface);color:var(--text-muted);cursor:not-allowed}
+.chat-hint{font-size:11px;color:var(--text-muted);margin-top:6px;padding-left:2px}
+
+/* ── NOTE-TAKING PANEL (student only) ───────────────────── */
+.note-panel{width:280px;background:var(--bg-sidebar);border-left:1px solid var(--border);display:none;flex-direction:column;flex-shrink:0}
+.note-panel.visible{display:flex}
+.note-header{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.note-header h3{font-size:13px;font-weight:700;color:var(--text-white)}
+.note-controls{display:flex;gap:6px;align-items:center}
+.btn-rec{padding:4px 12px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;border:none;font-family:var(--font);transition:all .2s;display:flex;align-items:center;gap:5px}
+.btn-rec.idle{background:var(--red);color:white}
+.btn-rec.recording{background:#e01e5a33;color:var(--red);border:1px solid var(--red);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.rec-indicator{width:7px;height:7px;border-radius:50%;background:currentColor}
+.note-status{padding:6px 14px;font-size:11px;color:var(--text-muted);border-bottom:1px solid var(--border);min-height:28px}
+.note-status.active{color:#4dd3a9}
+.note-content{flex:1;overflow-y:auto;padding:0}
+.note-content::-webkit-scrollbar{width:4px}
+.note-content::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.note-block{padding:10px 14px;border-bottom:1px solid var(--border-light)}
+.note-block-time{font-size:10px;color:var(--text-muted);margin-bottom:4px;font-weight:700}
+.note-block-text{font-size:13px;color:var(--text-primary);line-height:1.6}
+.note-block-text.interim{color:var(--text-muted);font-style:italic}
+.note-empty{text-align:center;padding:40px 20px;color:var(--text-muted);font-size:12px;line-height:1.8}
+.note-actions{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:6px}
+.btn-note-action{flex:1;background:none;border:1px solid var(--border);color:var(--text-secondary);padding:5px 0;border-radius:var(--r);font-size:11px;cursor:pointer;font-family:var(--font);transition:all .15s}
+.btn-note-action:hover{background:var(--bg-hover);color:var(--text-primary)}
+
+/* ── NOTE TOGGLE BTN ─────────────────────────────────────── */
+.btn-note-toggle{padding:2px 10px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);font-family:var(--font);display:none}
+.btn-note-toggle:hover{background:rgba(255,255,255,.2)}
+
+/* ── TOAST ───────────────────────────────────────────────── */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--rl);padding:10px 14px;font-size:12px;color:var(--text-primary);z-index:999;opacity:0;transform:translateY(10px);transition:all .3s;max-width:260px;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast-title{font-weight:700;color:var(--text-white);margin-bottom:2px;font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- ── LANDING ─────────────────────────────────────────── -->
+<div id="landing">
+  <div class="landing-logo">
+    <div class="logo-icon">📚</div>
+    <span>ClassRoom</span>
+  </div>
+  <p class="landing-sub">Anonymous Q&amp;A + Live Chat for your classroom<br>Select your role to continue</p>
+  <div class="mode-cards">
+    <div class="mode-card" onclick="enterApp('student')">
+      <div class="badge-mode badge-student">STUDENT</div>
+      <div class="icon">🎒</div>
+      <h2>Student Mode</h2>
+      <p>Ask questions anonymously, chat live, and take voice notes</p>
+    </div>
+    <div class="mode-card" onclick="enterApp('professor')">
+      <div class="badge-mode badge-professor">PROFESSOR</div>
+      <div class="icon">🎓</div>
+      <h2>Professor Mode</h2>
+      <p>Answer student questions and monitor the live class chat</p>
+    </div>
+  </div>
+  <div class="conn-status">
+    <span class="conn-dot" id="connDot"></span>
+    <span id="connLabel">Connecting to server…</span>
+  </div>
+</div>
+
+<!-- ── APP ────────────────────────────────────────────── -->
+<div id="app">
+  <div class="app-topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">📚</span>
+      <span class="topbar-title">ClassRoom — Anonymous Q&amp;A</span>
+    </div>
+    <div class="topbar-right">
+      <span class="topbar-badge" id="topbarBadge"></span>
+      <span class="online-pill" id="onlinePill">1 online</span>
+      <button class="btn-note-toggle" id="noteToggleBtn" onclick="toggleNotePanel()">📝 Notes</button>
+      <button class="btn-exit" onclick="exitApp()">← Exit</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <!-- Q&A -->
+    <div class="panel-qa">
+      <div class="panel-header">
+        <h3 id="qaTitle">📋 Questions</h3>
+        <span class="count-badge" id="qaCount">0</span>
+      </div>
+      <div class="qa-input-wrap" id="studentSubmit" style="display:none">
+        <textarea id="qaInput" placeholder="Ask a question anonymously…" onkeydown="handleQaKey(event)"></textarea>
+        <div class="qa-actions">
+          <span class="anon-label"><span class="anon-dot"></span> Anonymous</span>
+          <button class="btn-submit" onclick="submitQuestion()">Ask ↑</button>
+        </div>
+      </div>
+      <div class="qa-filter">
+        <button class="filter-btn active" onclick="filterQa('all',this)">All</button>
+        <button class="filter-btn" onclick="filterQa('new',this)">New</button>
+        <button class="filter-btn" onclick="filterQa('answered',this)">Answered</button>
+      </div>
+      <div class="qa-list" id="qaList"><div class="empty-qa">No questions yet.<br>Be the first to ask!</div></div>
+      <div class="answer-panel" id="answerPanel">
+        <label>✏️ Reply to selected question</label>
+        <textarea id="answerInput" placeholder="Type your answer…" onkeydown="handleAnswerKey(event)"></textarea>
+        <button class="btn-answer" onclick="submitAnswer()">Post Answer</button>
+      </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="panel-chat">
+      <div class="qa-detail" id="qaDetail">
+        <div class="qa-detail-label">SELECTED QUESTION</div>
+        <div class="qa-detail-text" id="qaDetailText"></div>
+        <div class="qa-detail-anon" id="qaDetailAnon"></div>
+        <div class="answers-section" id="qaDetailAnswers"></div>
+        <button class="btn-close-detail" onclick="closeDetail()">✕</button>
+      </div>
+      <div class="chat-header">
+        <span style="font-size:16px">#</span>
+        <div class="chat-header-info">
+          <h3>general</h3>
+          <p>Class live chat</p>
+        </div>
+        <div class="chat-header-right">
+          <span class="online-count-chip" id="onlineChip">1 online</span>
+        </div>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-divider"><span>Today</span></div>
+      </div>
+      <div class="chat-input-wrap">
+        <div class="chat-input-box">
+          <textarea id="chatInput" placeholder="Message #general" onkeydown="handleChatKey(event)" oninput="onChatInput(this)"></textarea>
+          <div class="chat-toolbar">
+            <div class="toolbar-left">
+              <button class="tool-btn" onclick="insertEmoji()" title="Emoji">😊</button>
+              <button class="tool-btn" id="anonToggle" onclick="toggleAnon()" title="Send anonymously">👤 Anon</button>
+            </div>
+            <button class="btn-send" id="sendBtn" onclick="sendChat()" disabled>Send ↑</button>
+          </div>
+        </div>
+        <p class="chat-hint" id="chatHint"></p>
+      </div>
+    </div>
+
+    <!-- Note panel (student only) -->
+    <div class="note-panel" id="notePanel">
+      <div class="note-header">
+        <h3>📝 Voice Notes</h3>
+        <div class="note-controls">
+          <button class="btn-rec idle" id="recBtn" onclick="toggleRecording()">
+            <span class="rec-indicator"></span> Record
+          </button>
+        </div>
+      </div>
+      <div class="note-status" id="noteStatus">Press Record to start auto-transcription</div>
+      <div class="note-content" id="noteContent">
+        <div class="empty-qa">No notes yet.<br>Hit Record to start.</div>
+      </div>
+      <div class="note-actions">
+        <button class="btn-note-action" onclick="copyNotes()">📋 Copy All</button>
+        <button class="btn-note-action" onclick="downloadNotes()">⬇ Download</button>
+        <button class="btn-note-action" onclick="clearNotes()">🗑 Clear</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <div class="toast-title" id="toastTitle"></div>
+  <div id="toastBody"></div>
+</div>
+
+<script>
+// ── Socket ────────────────────────────────────────────────
+const socket = io();
+let isConnected = false;
+
+socket.on('connect', () => {
+  isConnected = true;
+  document.getElementById('connDot').classList.add('connected');
+  document.getElementById('connLabel').textContent = 'Connected — ready to join';
+});
+socket.on('disconnect', () => {
+  isConnected = false;
+  document.getElementById('connDot').classList.remove('connected');
+  document.getElementById('connLabel').textContent = 'Disconnected';
+});
+
+// ── State ─────────────────────────────────────────────────
+let mode = null;
+let questions = [];
+let chatAnon = false;
+let selectedQid = null;
+let qFilter = 'all';
+let myVotes = new Set();
+const anonNames = ['Anonymous Owl','Anonymous Fox','Anonymous Panda','Anonymous Crow','Anonymous Wolf','Anonymous Bear','Anonymous Deer'];
+let myAnonName = anonNames[Math.floor(Math.random() * anonNames.length)];
+let displayName = '';
+const emojis = ['😊','👍','🤔','💡','❓','✅','🔥','👏','🎯','💬'];
+let emojiIdx = 0;
+
+// ── Notes state ───────────────────────────────────────────
+let noteBlocks = []; // { time, text }
+let recognition = null;
+let isRecording = false;
+let notesPanelOpen = false;
+let interimEl = null;
+
+function now() {
+  const d = new Date();
+  return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+}
+
+// ── Socket events ─────────────────────────────────────────
+socket.on('init_state', ({ questions: qs, chatMessages: msgs }) => {
+  questions = qs;
+  renderQaList();
+  const container = document.getElementById('chatMessages');
+  container.innerHTML = '<div class="chat-divider"><span>Today</span></div>';
+  msgs.forEach(m => appendChatMsg(m));
+});
+
+socket.on('new_question', (q) => {
+  questions.unshift(q);
+  renderQaList();
+  toast('New Question', q.text.substring(0, 60) + (q.text.length > 60 ? '…' : ''));
+});
+
+socket.on('question_updated', (updated) => {
+  const idx = questions.findIndex(q => q.id === updated.id);
+  if (idx !== -1) questions[idx] = updated;
+  renderQaList();
+  if (selectedQid === updated.id) renderQaDetail(updated);
+});
+
+socket.on('new_chat_message', (msg) => {
+  appendChatMsg(msg);
+});
+
+socket.on('user_count', (count) => {
+  document.getElementById('onlinePill').textContent = count + ' online';
+  document.getElementById('onlineChip').textContent = count + ' online';
+});
+
+// ── App flow ──────────────────────────────────────────────
+function enterApp(m) {
+  mode = m;
+  displayName = m === 'professor' ? 'Professor' : myAnonName;
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  const badge = document.getElementById('topbarBadge');
+  if (m === 'student') {
+    badge.textContent = 'STUDENT';
+    badge.className = 'topbar-badge badge-s';
+    document.getElementById('studentSubmit').style.display = 'block';
+    document.getElementById('noteToggleBtn').style.display = 'block';
+    document.getElementById('chatHint').textContent = 'Enter to send · Shift+Enter new line · 👤 for anonymous';
+    openNotePanel();
+  } else {
+    badge.textContent = 'PROFESSOR';
+    badge.className = 'topbar-badge badge-p';
+    document.getElementById('studentSubmit').style.display = 'none';
+    document.getElementById('qaTitle').textContent = '📋 Student Questions';
+    document.getElementById('chatHint').textContent = 'Select a question to answer it';
+  }
+}
+
+function exitApp() {
+  stopRecording();
+  mode = null; questions = []; selectedQid = null; chatAnon = false; noteBlocks = []; notesPanelOpen = false;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('landing').style.display = 'flex';
+  document.getElementById('qaList').innerHTML = '<div class="empty-qa">No questions yet.<br>Be the first to ask!</div>';
+  document.getElementById('chatMessages').innerHTML = '<div class="chat-divider"><span>Today</span></div>';
+  document.getElementById('qaDetail').classList.remove('visible');
+  document.getElementById('answerPanel').classList.remove('visible');
+  document.getElementById('notePanel').classList.remove('visible');
+  document.getElementById('noteContent').innerHTML = '<div class="empty-qa">No notes yet.<br>Hit Record to start.</div>';
+  document.getElementById('qaTitle').textContent = '📋 Questions';
+  document.getElementById('noteToggleBtn').style.display = 'none';
+}
+
+// ── Q&A ───────────────────────────────────────────────────
+function handleQaKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitQuestion(); } }
+function handleAnswerKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitAnswer(); } }
+
+function submitQuestion() {
+  const txt = document.getElementById('qaInput').value.trim();
+  if (!txt) return;
+  socket.emit('submit_question', { text: txt, anonName: myAnonName });
+  document.getElementById('qaInput').value = '';
+  toast('Question submitted', 'Posted anonymously to the class.');
+}
+
+function submitAnswer() {
+  const txt = document.getElementById('answerInput').value.trim();
+  if (!txt || selectedQid === null) return;
+  socket.emit('submit_answer', { questionId: selectedQid, text: txt });
+  document.getElementById('answerInput').value = '';
+  toast('Answer posted', 'Visible to all students.');
+}
+
+function filterQa(f, btn) {
+  qFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderQaList();
+}
+
+function renderQaList() {
+  const list = document.getElementById('qaList');
+  let filtered = questions;
+  if (qFilter === 'new') filtered = questions.filter(q => !q.answered);
+  if (qFilter === 'answered') filtered = questions.filter(q => q.answered);
+  document.getElementById('qaCount').textContent = questions.length;
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-qa">No questions here.</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(q => `
+    <div class="qa-item${q.answered ? ' answered' : ''}${selectedQid === q.id ? ' selected' : ''}" onclick="selectQ(${q.id})">
+      <div class="qa-item-header">
+        <span class="qa-anon">${q.anonName}</span>
+        <span class="qa-time">${q.time}</span>
+      </div>
+      <div class="qa-text">${escHtml(q.text)}</div>
+      <div class="qa-footer">
+        <span class="qa-status ${q.answered ? 'status-answered' : 'status-new'}">${q.answered ? '✓ Answered' : 'New'}</span>
+        ${mode === 'student' ? `<button class="upvote-btn${myVotes.has(q.id) ? ' voted' : ''}" onclick="upvote(event,${q.id})">▲ ${q.votes}</button>` : ''}
+        ${q.answers.length > 0 ? `<span style="font-size:10px;color:var(--text-muted)">${q.answers.length} answer${q.answers.length > 1 ? 's' : ''}</span>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function selectQ(id) {
+  selectedQid = id;
+  const q = questions.find(x => x.id === id);
+  if (!q) return;
+  renderQaList();
+  if (mode === 'professor') {
+    renderQaDetail(q);
+    document.getElementById('answerPanel').classList.add('visible');
+    document.getElementById('answerInput').focus();
+  }
+}
+
+function renderQaDetail(q) {
+  document.getElementById('qaDetail').classList.add('visible');
+  document.getElementById('qaDetailText').textContent = q.text;
+  document.getElementById('qaDetailAnon').textContent = 'from ' + q.anonName + ' · ' + q.time;
+  const el = document.getElementById('qaDetailAnswers');
+  if (!q.answers.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<p style="font-size:10px;color:var(--yellow);font-weight:700;margin-bottom:4px">ANSWERS</p>' +
+    q.answers.map(a => `<div class="answer-item"><small>Professor · ${a.time}</small><p>${escHtml(a.text)}</p></div>`).join('');
+}
+
+function closeDetail() {
+  document.getElementById('qaDetail').classList.remove('visible');
+  document.getElementById('answerPanel').classList.remove('visible');
+  selectedQid = null;
+  renderQaList();
+}
+
+function upvote(e, id) {
+  e.stopPropagation();
+  const voted = !myVotes.has(id);
+  voted ? myVotes.add(id) : myVotes.delete(id);
+  socket.emit('upvote_question', { questionId: id, voted });
+}
+
+// ── Chat ──────────────────────────────────────────────────
+function handleChatKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } }
+
+function onChatInput(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+  document.getElementById('sendBtn').disabled = ta.value.trim().length === 0;
+}
+
+function toggleAnon() {
+  chatAnon = !chatAnon;
+  const btn = document.getElementById('anonToggle');
+  btn.classList.toggle('active-anon', chatAnon);
+}
+
+function sendChat() {
+  const txt = document.getElementById('chatInput').value.trim();
+  if (!txt) return;
+  const isProf = mode === 'professor';
+  const name = chatAnon ? anonNames[Math.floor(Math.random() * anonNames.length)] : (isProf ? 'Professor' : myAnonName);
+  const type = chatAnon ? 'anon' : (isProf ? 'professor' : 'student');
+  socket.emit('send_chat', { name, text: txt, type });
+  document.getElementById('chatInput').value = '';
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('chatInput').style.height = '44px';
+}
+
+function appendChatMsg(m) {
+  const container = document.getElementById('chatMessages');
+  const atBottom = container.scrollHeight - container.clientHeight - container.scrollTop < 80;
+  const isProf = m.type === 'professor';
+  const isSys = m.type === 'system';
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.innerHTML = `
+    <div class="msg-avatar ${isProf ? 'prof' : isSys ? 'sys' : ''}">${isSys ? '🤖' : (isProf ? '🎓' : (m.name.charAt(0) || 'A'))}</div>
+    <div class="msg-content">
+      <div class="msg-meta">
+        <span class="msg-name ${m.type === 'anon' ? 'anon' : isProf ? 'prof' : isSys ? 'sys' : ''}">${escHtml(m.name)}</span>
+        <span class="msg-timestamp">${m.time}</span>
+      </div>
+      <div class="msg-body ${isProf ? 'prof-style' : isSys ? 'sys-style' : ''}">${escHtml(m.text)}</div>
+    </div>`;
+  container.appendChild(div);
+  if (atBottom) container.scrollTop = container.scrollHeight;
+}
+
+function insertEmoji() {
+  const ta = document.getElementById('chatInput');
+  ta.value += emojis[emojiIdx++ % emojis.length];
+  ta.dispatchEvent(new Event('input'));
+  onChatInput(ta);
+  ta.focus();
+}
+
+// ── Note-taking (Web Speech API) ─────────────────────────
+function openNotePanel() {
+  notesPanelOpen = true;
+  document.getElementById('notePanel').classList.add('visible');
+}
+
+function toggleNotePanel() {
+  notesPanelOpen = !notesPanelOpen;
+  document.getElementById('notePanel').classList.toggle('visible', notesPanelOpen);
+}
+
+function toggleRecording() {
+  if (isRecording) stopRecording();
+  else startRecording();
+}
+
+function startRecording() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    toast('Not supported', 'Your browser does not support Web Speech API. Try Chrome.');
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+
+  recognition.onstart = () => {
+    isRecording = true;
+    const btn = document.getElementById('recBtn');
+    btn.className = 'btn-rec recording';
+    btn.innerHTML = '<span class="rec-indicator"></span> Stop';
+    document.getElementById('noteStatus').textContent = '🔴 Recording… speak clearly';
+    document.getElementById('noteStatus').className = 'note-status active';
+    // Remove empty placeholder
+    const content = document.getElementById('noteContent');
+    if (content.querySelector('.empty-qa')) content.innerHTML = '';
+    // Add interim element
+    interimEl = document.createElement('div');
+    interimEl.className = 'note-block';
+    interimEl.innerHTML = `<div class="note-block-time">${now()}</div><div class="note-block-text interim" id="interimText"></div>`;
+    content.appendChild(interimEl);
+    content.scrollTop = content.scrollHeight;
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    let finalText = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t;
+      else interim += t;
+    }
+    if (finalText.trim()) {
+      const block = { time: now(), text: finalText.trim() };
+      noteBlocks.push(block);
+      // Replace interim with final
+      if (interimEl) {
+        interimEl.querySelector('.note-block-text').textContent = finalText.trim();
+        interimEl.querySelector('.note-block-text').classList.remove('interim');
+        interimEl = null;
+      }
+      // Add new interim element
+      interimEl = document.createElement('div');
+      interimEl.className = 'note-block';
+      interimEl.innerHTML = `<div class="note-block-time">${now()}</div><div class="note-block-text interim" id="interimText"></div>`;
+      document.getElementById('noteContent').appendChild(interimEl);
+    }
+    if (interim && interimEl) {
+      const el = interimEl.querySelector('.note-block-text');
+      if (el) el.textContent = interim;
+    }
+    document.getElementById('noteContent').scrollTop = document.getElementById('noteContent').scrollHeight;
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error === 'not-allowed') toast('Mic blocked', 'Please allow microphone access.');
+    else document.getElementById('noteStatus').textContent = 'Error: ' + e.error;
+  };
+
+  recognition.onend = () => {
+    // Auto-restart if still supposed to be recording
+    if (isRecording) recognition.start();
+  };
+
+  recognition.start();
+}
+
+function stopRecording() {
+  if (!recognition) return;
+  isRecording = false;
+  recognition.stop();
+  recognition = null;
+  // Remove empty interim block
+  if (interimEl) {
+    const txt = interimEl.querySelector('.note-block-text');
+    if (!txt || !txt.textContent.trim()) interimEl.remove();
+    interimEl = null;
+  }
+  const btn = document.getElementById('recBtn');
+  btn.className = 'btn-rec idle';
+  btn.innerHTML = '<span class="rec-indicator"></span> Record';
+  document.getElementById('noteStatus').textContent = 'Recording stopped · ' + noteBlocks.length + ' note block(s)';
+  document.getElementById('noteStatus').className = 'note-status';
+}
+
+function copyNotes() {
+  if (!noteBlocks.length) { toast('No notes', 'Start recording first.'); return; }
+  const text = noteBlocks.map(b => `[${b.time}] ${b.text}`).join('\n');
+  navigator.clipboard.writeText(text).then(() => toast('Copied!', 'All notes copied to clipboard.'));
+}
+
+function downloadNotes() {
+  if (!noteBlocks.length) { toast('No notes', 'Start recording first.'); return; }
+  const text = noteBlocks.map(b => `[${b.time}] ${b.text}`).join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'class-notes-' + new Date().toISOString().slice(0,10) + '.txt';
+  a.click();
+}
+
+function clearNotes() {
+  if (!noteBlocks.length) return;
+  if (!confirm('Clear all notes?')) return;
+  noteBlocks = [];
+  document.getElementById('noteContent').innerHTML = '<div class="empty-qa">No notes yet.<br>Hit Record to start.</div>';
+}
+
+// ── Helpers ───────────────────────────────────────────────
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function toast(title, body) {
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastBody').textContent = body;
+  const el = document.getElementById('toast');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
