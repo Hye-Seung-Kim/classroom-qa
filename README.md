@@ -2,6 +2,11 @@
 
 Real-time multi-user classroom app built with Node.js + Socket.io.
 
+## Public URL
+
+https://classroom-qa-production.up.railway.app/
+
+
 ## Features
 - 🎒 **Student Mode** — Anonymous questions, upvoting, live chat, voice note-taking
 - 🎓 **Professor Mode** — Answer questions, broadcast to chat, monitor discussion
